@@ -3,7 +3,7 @@ extern crate hem;
 use clap::{Args, Parser};
 use hem::output::FileOutput;
 use hem::read_weather_file::{weather_data_to_vec, ExternalConditions};
-use hem::{run_project, ProjectFlags};
+use hem::{run_project, ProjectFlags, HEM_VERSION};
 use std::ffi::OsStr;
 use std::fs;
 use std::fs::File;
@@ -12,37 +12,81 @@ use std::path::{Path, PathBuf};
 use tracing::debug;
 use tracing_subscriber::fmt::format::FmtSpan;
 
+const ABOUT: &str = "Home Energy Model (HEM) - Building Energy Performance Simulation
+
+HEM is a high-performance building energy simulation engine that calculates
+annual energy consumption and carbon emissions for residential buildings.
+
+It models:
+  - Building physics (heat loss, thermal mass, ventilation)
+  - Heating and cooling systems (heat pumps, boilers, etc.)
+  - Hot water systems and distribution
+  - On-site generation (PV, batteries)
+  - Energy supply and tariffs
+
+Output files are written to: <input_file>__results/";
+
+const LONG_ABOUT: &str = "Home Energy Model (HEM) - Building Energy Performance Simulation
+
+HEM is a high-performance building energy simulation engine written in Rust,
+implementing the Home Energy Model for calculating energy performance of
+residential buildings.
+
+BASIC USAGE:
+    hem input.json -e weather.epw
+
+EXAMPLES:
+    # Basic simulation
+    hem my_building.json -e london_weather.epw
+
+    # With Future Homes Standard assumptions
+    hem my_building.json -e weather.epw --future-homes-standard
+
+    # With detailed heating/cooling output
+    hem my_building.json -e weather.epw --detailed-output-heating-cooling
+
+    # With tariff data for cost calculations
+    hem my_building.json -e weather.epw -t tariff_data.csv
+
+OUTPUT:
+    Results are written to: <input_file>__results/
+    - results.csv: Timestep-by-timestep energy data
+    - results_summary.csv: Annual summary statistics
+    - results_static.csv: Static building parameters
+
+For more information, visit: https://github.com/communitiesuk/epb-home-energy-model";
+
 #[derive(Parser, Default, Debug)]
-#[clap(author, version, about, long_about = None)]
+#[clap(
+    name = "hem",
+    author = "Department for Levelling Up, Housing and Communities",
+    version = HEM_VERSION,
+    about = ABOUT,
+    long_about = LONG_ABOUT
+)]
 struct SapArgs {
+    /// Path to the HEM input JSON file describing the building and systems
+    #[arg(value_name = "INPUT_FILE")]
     input_file: String,
     #[command(flatten)]
     weather_file: WeatherFileType,
-    #[arg(long, short, help = "Path to tariff data file in .csv format")]
+    /// Path to energy tariff data file in CSV format (for cost calculations)
+    #[arg(long, short, value_name = "FILE")]
     tariff_file: Option<String>,
-    #[arg(
-        long,
-        short,
-        default_value_t = false,
-        help = "Run preprocessing step only"
-    )]
+    /// Run preprocessing step only and output preprocessed JSON
+    #[arg(long, short, default_value_t = false)]
     preprocess_only: bool,
     #[command(flatten)]
     #[cfg(feature = "fhs")]
     wrapper_choice: WrapperChoice,
-    #[clap(
-        long,
-        default_value_t = false,
-        help = "Output heat balance for each zone"
-    )]
+    /// Output detailed heat balance for each thermal zone
+    #[clap(long, default_value_t = false)]
     heat_balance: bool,
-    #[clap(long, default_value_t = false, help = "Whether to log out spans")]
+    /// Enable verbose logging of tracing spans (for debugging)
+    #[clap(long, default_value_t = false)]
     log_spans: bool,
-    #[clap(
-        long,
-        default_value_t = false,
-        help = "Whether to output detailed information about heating and cooling"
-    )]
+    /// Output detailed timestep information for heating and cooling systems
+    #[clap(long, default_value_t = false)]
     detailed_output_heating_cooling: bool,
 }
 
@@ -87,13 +131,11 @@ struct WrapperChoice {
 #[derive(Args, Clone, Default, Debug)]
 #[group(required = false, multiple = false)]
 struct WeatherFileType {
-    #[arg(long, short, help = "Path to weather file in .epw format")]
+    /// Path to weather file in EnergyPlus Weather (EPW) format
+    #[arg(long, short = 'e', value_name = "FILE")]
     epw_file: Option<String>,
-    #[arg(
-        long = "CIBSE-weather-file",
-        short,
-        help = "Path to CIBSE weather file in .csv format"
-    )]
+    /// Path to CIBSE weather file in CSV format (alternative to EPW)
+    #[arg(long = "CIBSE-weather-file", short = 'C', value_name = "FILE")]
     cibse_weather_file: Option<String>,
 }
 
