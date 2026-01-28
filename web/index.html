@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Home Energy Model (HEM)</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #e0e0e0;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        header {
+            text-align: center;
+            padding: 40px 20px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 16px;
+            margin-bottom: 30px;
+            backdrop-filter: blur(10px);
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            color: #4ade80;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            color: #9ca3af;
+            font-size: 1.1rem;
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+        }
+
+        @media (max-width: 900px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background: rgba(255,255,255,0.05);
+            border-radius: 16px;
+            padding: 25px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .card h2 {
+            color: #60a5fa;
+            margin-bottom: 20px;
+            font-size: 1.3rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card h2::before {
+            content: '';
+            width: 4px;
+            height: 24px;
+            background: #4ade80;
+            border-radius: 2px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #9ca3af;
+            font-size: 0.9rem;
+        }
+
+        select, input[type="file"] {
+            width: 100%;
+            padding: 12px 15px;
+            background: rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 8px;
+            color: #e0e0e0;
+            font-size: 1rem;
+            transition: border-color 0.3s;
+        }
+
+        select:focus, input[type="file"]:focus {
+            outline: none;
+            border-color: #4ade80;
+        }
+
+        .checkbox-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .checkbox-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(0,0,0,0.2);
+            padding: 10px 15px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .checkbox-item:hover {
+            background: rgba(0,0,0,0.4);
+        }
+
+        .checkbox-item input {
+            accent-color: #4ade80;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 15px 30px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            width: 100%;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #4ade80 0%, #22c55e 100%);
+            color: #1a1a2e;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(74, 222, 128, 0.3);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .output-area {
+            background: rgba(0,0,0,0.4);
+            border-radius: 10px;
+            padding: 20px;
+            font-family: 'Monaco', 'Menlo', monospace;
+            font-size: 0.85rem;
+            max-height: 400px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        .status {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+
+        .status-ready {
+            background: rgba(74, 222, 128, 0.2);
+            color: #4ade80;
+        }
+
+        .status-running {
+            background: rgba(251, 191, 36, 0.2);
+            color: #fbbf24;
+        }
+
+        .status-error {
+            background: rgba(239, 68, 68, 0.2);
+            color: #ef4444;
+        }
+
+        .status-success {
+            background: rgba(74, 222, 128, 0.2);
+            color: #4ade80;
+        }
+
+        .spinner {
+            width: 20px;
+            height: 20px;
+            border: 2px solid transparent;
+            border-top-color: currentColor;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .features {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 30px;
+        }
+
+        .feature {
+            background: rgba(0,0,0,0.2);
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .feature-icon {
+            font-size: 2rem;
+            margin-bottom: 10px;
+        }
+
+        .feature h3 {
+            color: #60a5fa;
+            margin-bottom: 5px;
+        }
+
+        .feature p {
+            color: #9ca3af;
+            font-size: 0.85rem;
+        }
+
+        .results-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .result-card {
+            background: rgba(0,0,0,0.3);
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .result-value {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #4ade80;
+        }
+
+        .result-label {
+            color: #9ca3af;
+            font-size: 0.8rem;
+            margin-top: 5px;
+        }
+
+        .example-files {
+            margin-top: 15px;
+            padding: 15px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 8px;
+        }
+
+        .example-files h4 {
+            color: #60a5fa;
+            margin-bottom: 10px;
+            font-size: 0.9rem;
+        }
+
+        .example-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .example-btn {
+            padding: 6px 12px;
+            background: rgba(74, 222, 128, 0.2);
+            border: 1px solid rgba(74, 222, 128, 0.3);
+            border-radius: 6px;
+            color: #4ade80;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .example-btn:hover {
+            background: rgba(74, 222, 128, 0.3);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Home Energy Model</h1>
+            <p class="subtitle">High-performance building energy simulation engine</p>
+
+            <div class="features">
+                <div class="feature">
+                    <div class="feature-icon">🏠</div>
+                    <h3>Building Physics</h3>
+                    <p>Heat loss, thermal mass, ventilation</p>
+                </div>
+                <div class="feature">
+                    <div class="feature-icon">🔥</div>
+                    <h3>Heating Systems</h3>
+                    <p>Heat pumps, boilers, storage</p>
+                </div>
+                <div class="feature">
+                    <div class="feature-icon">💧</div>
+                    <h3>Hot Water</h3>
+                    <p>DHW systems and distribution</p>
+                </div>
+                <div class="feature">
+                    <div class="feature-icon">☀️</div>
+                    <h3>Renewables</h3>
+                    <p>PV, batteries, tariffs</p>
+                </div>
+            </div>
+        </header>
+
+        <div class="main-grid">
+            <div class="card">
+                <h2>Configuration</h2>
+
+                <div class="form-group">
+                    <label>Select Example Input File</label>
+                    <select id="inputFile">
+                        <option value="">-- Select an example --</option>
+                        <option value="demo.json">Demo - Basic Building</option>
+                        <option value="demo_hp.json">Demo - Heat Pump</option>
+                        <option value="demo_regularBoiler.json">Demo - Regular Boiler</option>
+                        <option value="demo_combiBoiler.json">Demo - Combi Boiler</option>
+                        <option value="demo_pv.json">Demo - With PV</option>
+                        <option value="demo_elec_battery.json">Demo - Electric Battery</option>
+                        <option value="demo_heat_pump.json">Demo - ASHP System</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>Calculation Options</label>
+                    <div class="checkbox-group">
+                        <label class="checkbox-item">
+                            <input type="checkbox" id="optFhs">
+                            <span>Future Homes Standard</span>
+                        </label>
+                        <label class="checkbox-item">
+                            <input type="checkbox" id="optHeatBalance">
+                            <span>Heat Balance Output</span>
+                        </label>
+                        <label class="checkbox-item">
+                            <input type="checkbox" id="optDetailed">
+                            <span>Detailed H/C Output</span>
+                        </label>
+                    </div>
+                </div>
+
+                <button class="btn btn-primary" id="runBtn" onclick="runSimulation()">
+                    <span>Run Simulation</span>
+                </button>
+
+                <div class="example-files">
+                    <h4>Available Example Files</h4>
+                    <div class="example-list" id="exampleList">
+                        Loading...
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>Output</h2>
+
+                <div class="status status-ready" id="status">
+                    <span>Ready to run simulation</span>
+                </div>
+
+                <div class="output-area" id="output">
+Welcome to the Home Energy Model (HEM) Web Interface!
+
+This tool calculates annual energy consumption and carbon emissions
+for residential buildings.
+
+Select an example input file and click "Run Simulation" to begin.
+
+Output files will be generated in the results directory.
+                </div>
+
+                <div class="results-grid" id="resultsGrid" style="display: none;">
+                    <div class="result-card">
+                        <div class="result-value" id="spaceHeat">--</div>
+                        <div class="result-label">Space Heat (kWh/m²)</div>
+                    </div>
+                    <div class="result-card">
+                        <div class="result-value" id="spaceCool">--</div>
+                        <div class="result-label">Space Cool (kWh/m²)</div>
+                    </div>
+                    <div class="result-card">
+                        <div class="result-value" id="hotWater">--</div>
+                        <div class="result-label">Hot Water (kWh)</div>
+                    </div>
+                    <div class="result-card">
+                        <div class="result-value" id="totalEnergy">--</div>
+                        <div class="result-label">Total Energy (kWh)</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const outputEl = document.getElementById('output');
+        const statusEl = document.getElementById('status');
+        const runBtn = document.getElementById('runBtn');
+        const resultsGrid = document.getElementById('resultsGrid');
+
+        function setStatus(type, message) {
+            statusEl.className = 'status status-' + type;
+            if (type === 'running') {
+                statusEl.innerHTML = '<div class="spinner"></div><span>' + message + '</span>';
+            } else {
+                statusEl.innerHTML = '<span>' + message + '</span>';
+            }
+        }
+
+        function appendOutput(text) {
+            outputEl.textContent += text + '\n';
+            outputEl.scrollTop = outputEl.scrollHeight;
+        }
+
+        async function loadExamples() {
+            try {
+                const response = await fetch('/api/examples');
+                const examples = await response.json();
+                const list = document.getElementById('exampleList');
+                const select = document.getElementById('inputFile');
+
+                // Clear existing options (except first)
+                while (select.options.length > 1) {
+                    select.remove(1);
+                }
+
+                // Add examples
+                list.innerHTML = '';
+                examples.forEach(example => {
+                    // Add to dropdown
+                    const option = document.createElement('option');
+                    option.value = example;
+                    option.textContent = example.replace('.json', '').replace(/_/g, ' ');
+                    select.appendChild(option);
+
+                    // Add button
+                    const btn = document.createElement('button');
+                    btn.className = 'example-btn';
+                    btn.textContent = example.replace('.json', '');
+                    btn.onclick = () => {
+                        select.value = example;
+                    };
+                    list.appendChild(btn);
+                });
+            } catch (err) {
+                document.getElementById('exampleList').innerHTML =
+                    '<span style="color: #ef4444;">Could not load examples</span>';
+            }
+        }
+
+        async function runSimulation() {
+            const inputFile = document.getElementById('inputFile').value;
+
+            if (!inputFile) {
+                setStatus('error', 'Please select an input file');
+                return;
+            }
+
+            const options = {
+                fhs: document.getElementById('optFhs').checked,
+                heatBalance: document.getElementById('optHeatBalance').checked,
+                detailed: document.getElementById('optDetailed').checked
+            };
+
+            setStatus('running', 'Running simulation...');
+            runBtn.disabled = true;
+            outputEl.textContent = '';
+            resultsGrid.style.display = 'none';
+
+            appendOutput('Starting HEM simulation...');
+            appendOutput('Input file: ' + inputFile);
+            appendOutput('Options: ' + JSON.stringify(options));
+            appendOutput('');
+
+            try {
+                const response = await fetch('/api/run', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ inputFile, options })
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    setStatus('success', 'Simulation completed successfully!');
+                    appendOutput('=== SIMULATION COMPLETE ===\n');
+                    appendOutput(result.output);
+
+                    if (result.summary) {
+                        resultsGrid.style.display = 'grid';
+                        document.getElementById('spaceHeat').textContent =
+                            result.summary.spaceHeat?.toFixed(2) || '--';
+                        document.getElementById('spaceCool').textContent =
+                            result.summary.spaceCool?.toFixed(2) || '--';
+                        document.getElementById('hotWater').textContent =
+                            result.summary.hotWater?.toFixed(2) || '--';
+                        document.getElementById('totalEnergy').textContent =
+                            result.summary.totalEnergy?.toFixed(2) || '--';
+                    }
+                } else {
+                    setStatus('error', 'Simulation failed');
+                    appendOutput('ERROR: ' + result.error);
+                }
+            } catch (err) {
+                setStatus('error', 'Connection error');
+                appendOutput('ERROR: ' + err.message);
+            }
+
+            runBtn.disabled = false;
+        }
+
+        // Load examples on page load
+        loadExamples();
+    </script>
+</body>
+</html>
